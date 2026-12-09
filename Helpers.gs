@@ -175,19 +175,53 @@ function fetchSourceCalendars(sourceCalendarURLs){
 }
 
 /**
- * Gets the user's Google Calendar with the specified name.
- * A new Calendar will be created if the user does not have a Calendar with the specified name.
+ * Gets the user's Google Calendar with the specified ID or name.
+ * The target is looked up first by calendar ID (e.g. "abc123...@group.calendar.google.com"), then by name.
+ * A new Calendar is created only if nothing matches and the target does not look like a calendar ID.
  *
- * @param {string} targetCalendarName - The name of the calendar to return
+ * @param {string} targetCalendarName - The ID or the name of the calendar to return
  * @return {Calendar} The calendar retrieved or created
  */
 function setupTargetCalendar(targetCalendarName){
-  var targetCalendar = Calendar.CalendarList.list({showHidden: true, maxResults: 250}).items.filter(function(cal) {
-    return ((cal.summaryOverride || cal.summary) == targetCalendarName) &&
-                (cal.accessRole == "owner" || cal.accessRole == "writer");
+  // All the calendars the user can write to (hidden ones included), across all result pages
+  var writableCalendars = [];
+  var pageToken;
+  do {
+    var page = Calendar.CalendarList.list({showHidden: true, maxResults: 250, pageToken: pageToken});
+    writableCalendars = writableCalendars.concat((page.items || []).filter(function(cal) {
+      return (cal.accessRole == "owner" || cal.accessRole == "writer");
+    }));
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+
+  // Look the target up by calendar ID first...
+  var targetCalendar = writableCalendars.filter(function(cal) {
+    return cal.id == targetCalendarName;
   })[0];
 
+  // ...then by name
+  if (targetCalendar == null){
+    var matchingCalendars = writableCalendars.filter(function(cal) {
+      return (cal.summaryOverride || cal.summary) == targetCalendarName;
+    });
+
+    if (matchingCalendars.length > 1){
+      Logger.log("[WARNING] " + matchingCalendars.length + " calendars are named \"" + targetCalendarName + "\". Using " +
+        matchingCalendars[0].id + (matchingCalendars[0].hidden ? " (hidden)" : "") +
+        ". To pick one explicitly, use its calendar ID instead of its name in sourceCalendars. Other matches: " +
+        matchingCalendars.slice(1).map(function(cal){ return cal.id + (cal.hidden ? " (hidden)" : ""); }).join(", "));
+    }
+
+    targetCalendar = matchingCalendars[0];
+  }
+
   if(targetCalendar == null){
+    // Never create a calendar named after something that looks like a calendar ID (e.g. a mistyped ID)
+    if (/^[^\s@]+@[^\s@]+$/.test(targetCalendarName)){
+      throw new Error("Target calendar \"" + targetCalendarName + "\" not found among the calendars you can edit. " +
+        "If it is a calendar ID, check it in Google Calendar > Settings > your calendar > Integrate calendar.");
+    }
+
     Logger.log("Creating Calendar: " + targetCalendarName);
     targetCalendar = Calendar.newCalendar();
     targetCalendar.summary = targetCalendarName;
