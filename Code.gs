@@ -26,6 +26,9 @@ var sourceCalendars = [                // The ics/ical urls that you want to get
                                        // For instance: ["https://p24-calendars.icloud.com/holidays/us_en.ics", "US Holidays"]
                                        // Or with colors following mapping https://developers.google.com/apps-script/reference/calendar/event-color,
                                        // for instance: ["https://p24-calendars.icloud.com/holidays/us_en.ics", "US Holidays", "11"]
+                                       // The target can also be a Google Calendar ID instead of a name (Google Calendar > Settings > your calendar > Integrate calendar > Calendar ID),
+                                       // for instance: ["https://p24-calendars.icloud.com/holidays/us_en.ics", "abc123...@group.calendar.google.com"]
+                                       // With an ID the script always writes to that exact calendar and never creates a new one (useful if several calendars share the same name)
   ["icsUrl1", "targetCalendar1"],
   ["icsUrl2", "targetCalendar2"],
   ["icsUrl3", "targetCalendar1"]
